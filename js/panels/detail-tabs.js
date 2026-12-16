@@ -39,6 +39,17 @@ export default {
       `).join("")}
     `;
 
+    container.addEventListener("pointerleave", () => {
+      if (store.state.hover.country) {
+        store.set({ hover: { country: null } });
+      }
+    });
+    document.addEventListener("pointermove", (event) => {
+      if (!container.contains(event.target) && store.state.hover.country) {
+        store.set({ hover: { country: null } });
+      }
+    });
+
     for (const view of views) {
       view.panel.init(
         container.querySelector(`#detail-view-${view.id}`),

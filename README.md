@@ -6,6 +6,8 @@ The workspace uses two main panes: a treemap with availability controls in its h
 
 Non-obvious sections and controls include concise, keyboard-focusable help tooltips.
 
+Selecting or hovering an indicator loads its series lazily. The map uses an Equal Earth projection and a year slider; the summary includes coverage and per-year distribution statistics; the chart shows the cross-country median and interquartile band, or the hovered map country's series.
+
 ## Run locally
 
 From the repository folder:

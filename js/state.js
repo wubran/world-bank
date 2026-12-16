@@ -1,6 +1,6 @@
 export const state = {
   selection: { series: [], countries: [] },
-  hover: { series: null },
+  hover: { series: null, country: null },
   rules: {
     yearFrom: 1960,
     yearTo: 2024,
@@ -10,6 +10,7 @@ export const state = {
   ui: {
     collapsed: {},
     selectedYear: null,
+    selectedYearManual: false,
   },
 };
 

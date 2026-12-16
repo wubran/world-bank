@@ -4,6 +4,8 @@ A static World Bank data explorer built with plain HTML, CSS, JavaScript, and D3
 
 The workspace uses two main panes: a treemap with availability controls in its header, and a tabbed pane for the map, summary, and chart.
 
+Non-obvious sections and controls include concise, keyboard-focusable help tooltips.
+
 ## Run locally
 
 From the repository folder:

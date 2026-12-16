@@ -5,25 +5,46 @@ import { isAvailable } from "../rules.js";
 export default {
   id: "treemap",
   title: "Indicator treemap",
+  help: "Each tile is an indicator; tile area reflects the number of countries with data. Color shows its data type. Dimmed tiles do not meet the availability rule.",
   defaultCollapsed: false,
   init(container, store, data) {
     container.innerHTML = `
       <form class="availability-rules" aria-label="Availability rules">
-        <label>From
-          <input type="number" name="yearFrom" min="1960" max="2024" value="1960">
-        </label>
-        <label>To
-          <input type="number" name="yearTo" min="1960" max="2024" value="2024">
-        </label>
-        <label>Countries
-          <select name="countrySubset">
+        <div class="year-range">
+          <label for="year-from">From</label>
+          <input id="year-from" type="number" name="yearFrom" min="1960" max="2024" value="1960">
+          <label for="year-to">To</label>
+          <input id="year-to" type="number" name="yearTo" min="1960" max="2024" value="2024">
+          <button
+            class="help-button"
+            type="button"
+            aria-label="About year range"
+            title="Limit the years used to judge data availability. This does not change the years shown in the series."
+          >i</button>
+        </div>
+        <div class="country-control">
+          <label for="country-subset">Countries</label>
+          <select id="country-subset" name="countrySubset">
             <option value="">All countries</option>
           </select>
-        </label>
-        <label class="coverage-control">Minimum coverage
-          <input type="range" name="minCoverage" min="0" max="100" value="0">
+          <button
+            class="help-button"
+            type="button"
+            aria-label="About country subset"
+            title="Choose a named group, region, or income group. Availability is evaluated only within that set."
+          >i</button>
+        </div>
+        <div class="coverage-control">
+          <label for="minimum-coverage">Coverage</label>
+          <input id="minimum-coverage" type="range" name="minCoverage" min="0" max="100" value="0">
           <output>0%</output>
-        </label>
+          <button
+            class="help-button"
+            type="button"
+            aria-label="About coverage"
+            title="The minimum share of selected countries that must have at least one value in the chosen year range."
+          >i</button>
+        </div>
       </form>
       <div class="treemap-meta">
         <p class="panel-status">Choose an indicator</p>
@@ -65,6 +86,12 @@ export default {
     }
 
     const form = container.querySelector(".availability-rules");
+    form.querySelectorAll(".help-button").forEach((button) => {
+      button.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+    });
     form.addEventListener("input", () => {
       const formData = new FormData(form);
       const from = Number(formData.get("yearFrom"));

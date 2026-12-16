@@ -5,7 +5,20 @@ export function registerPanels(grid, panelDefinitions, store, data) {
     shell.open = !panelDefinition.defaultCollapsed;
 
     const summary = document.createElement("summary");
-    summary.textContent = panelDefinition.title;
+    const title = document.createElement("span");
+    title.className = "panel-title";
+    title.textContent = panelDefinition.title;
+    summary.append(title);
+    if (panelDefinition.help) {
+      const help = document.createElement("span");
+      help.className = "help-button panel-help";
+      help.textContent = "i";
+      help.tabIndex = 0;
+      help.setAttribute("role", "img");
+      help.setAttribute("aria-label", `About ${panelDefinition.title}`);
+      help.title = panelDefinition.help;
+      summary.append(help);
+    }
     shell.append(summary);
 
     const body = document.createElement("div");

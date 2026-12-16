@@ -1,12 +1,35 @@
 :root {
   color-scheme: light;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: "Noto Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 16px;
   --border: #d8dee4;
   --surface: #ffffff;
   --surface-muted: #f6f8fa;
   --text: #1f2328;
   --muted: #656d76;
+}
+
+.help-button {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 0.95rem;
+  height: 0.95rem;
+  padding: 0;
+  border: 1px solid #8c959f;
+  border-radius: 50%;
+  background: var(--surface);
+  color: #57606a;
+  cursor: help;
+  font: inherit;
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.help-button:focus-visible {
+  outline: 2px solid #0969da;
+  outline-offset: 2px;
 }
 
 * {
@@ -18,6 +41,14 @@ body {
   min-width: 320px;
   color: var(--text);
   background: #eef2f5;
+  line-height: 1.5;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
 }
 
 @media (min-width: 761px) {
@@ -32,10 +63,16 @@ body {
   align-items: baseline;
   justify-content: space-between;
   gap: 1rem;
-  height: 64px;
-  padding: 0.75rem 1.25rem;
+  height: 56px;
+  padding: 0.5rem 1rem;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
+}
+
+.app-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .app-header h1 {
@@ -53,9 +90,9 @@ body {
   display: grid;
   grid-template-columns: minmax(320px, 3fr) minmax(280px, 2fr);
   grid-template-rows: minmax(0, 1fr);
-  gap: 0.75rem;
-  padding: 0.75rem;
-  height: calc(100vh - 64px);
+  gap: 0.5rem;
+  padding: 0.5rem;
+  height: calc(100vh - 56px);
   min-height: 0;
   align-items: stretch;
 }
@@ -78,13 +115,23 @@ body {
 }
 
 .panel > summary {
+  display: flex;
+  align-items: center;
   cursor: pointer;
   list-style: none;
   user-select: none;
-  padding: 0.75rem 1rem;
+  padding: 0.5rem 0.75rem;
   font-weight: 700;
   background: var(--surface-muted);
   border-bottom: 1px solid var(--border);
+}
+
+.panel-title {
+  flex: 1 1 auto;
+}
+
+.panel-help {
+  margin-left: 0.5rem;
 }
 
 .panel > summary::-webkit-details-marker {
@@ -108,7 +155,7 @@ body {
 
 .panel-body {
   min-height: 120px;
-  padding: 0.75rem;
+  padding: 0.5rem;
 }
 
 .panel-treemap {
@@ -122,7 +169,7 @@ body {
 
 .panel.panel-treemap[open] > .panel-body {
   position: absolute;
-  inset: 48px 0 0;
+  inset: 40px 0 0;
   display: flex;
   height: auto;
   min-height: 0;
@@ -133,7 +180,7 @@ body {
 .treemap-meta {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: initial;
   gap: 0.75rem;
   flex: 0 0 30px;
   min-width: 0;
@@ -142,6 +189,7 @@ body {
 }
 
 .treemap-meta .panel-status {
+  flex: 1 1 auto;
   margin: 0;
   min-width: 0;
   line-height: 1.25;
@@ -155,6 +203,7 @@ body {
   flex-wrap: nowrap;
   justify-content: flex-end;
   flex: 0 0 auto;
+  margin-left: auto;
   gap: 0.25rem 0.65rem;
   color: var(--muted);
   font-size: 0.75rem;
@@ -195,25 +244,47 @@ body {
 
 .panel.panel-details[open] > .panel-body {
   position: absolute;
-  inset: 48px 0 0;
+  inset: 40px 0 0;
   height: auto;
   overflow: hidden;
 }
 
 .availability-rules {
-  display: grid;
-  grid-template-columns: minmax(130px, 0.7fr) minmax(130px, 0.7fr) minmax(210px, 1.2fr) minmax(260px, 1.5fr);
-  gap: 0.5rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0.75rem 1rem;
   margin-bottom: 0.5rem;
   padding-bottom: 0.5rem;
   border-bottom: 1px solid var(--border);
 }
 
-.availability-rules label {
+.year-range,
+.country-control,
+.coverage-control {
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  min-width: 0;
+}
+
+.year-range {
+  flex: 0 0 auto;
+  gap: 0.35rem;
+}
+
+.country-control {
+  flex: 0 1 19rem;
+  min-width: 14rem;
+}
+
+.coverage-control {
+  flex: 0 1 25rem;
+  min-width: 19rem;
+}
+
+.availability-rules label {
+  flex: 0 0 auto;
   white-space: nowrap;
   color: var(--muted);
   font-size: 0.875rem;
@@ -224,19 +295,15 @@ body {
   min-width: 0;
 }
 
-.availability-rules input[type="number"] {
-  width: 5.2rem;
+.availability-rules .year-range input[type="number"] {
+  width: 4rem;
 }
 
-.availability-rules select {
+.availability-rules .country-control select {
   flex: 1;
 }
 
-.availability-rules .coverage-control {
-  gap: 0.5rem;
-}
-
-.availability-rules input[type="range"] {
+.availability-rules .coverage-control input[type="range"] {
   flex: 1;
   width: 3rem;
 }
@@ -332,17 +399,5 @@ body {
   .treemap-canvas {
     height: 520px;
     min-height: 360px;
-  }
-}
-
-@media (min-width: 851px) and (max-width: 1340px) {
-  .availability-rules {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 850px) {
-  .availability-rules {
-    grid-template-columns: 1fr;
   }
 }

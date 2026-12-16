@@ -3,9 +3,9 @@ import summaryPanel from "./summary.js";
 import chartPanel from "./chart.js";
 
 const views = [
-  { id: "map", title: "Map", panel: mapPanel },
-  { id: "summary", title: "Summary", panel: summaryPanel },
-  { id: "chart", title: "Chart", panel: chartPanel },
+  { id: "map", title: "Map", help: "Compare the selected indicator across countries for a year.", panel: mapPanel },
+  { id: "summary", title: "Summary", help: "Review indicator metadata, coverage, and summary statistics.", panel: summaryPanel },
+  { id: "chart", title: "Chart", help: "Explore how the selected indicator changes over time.", panel: chartPanel },
 ];
 
 export default {
@@ -22,6 +22,7 @@ export default {
             role="tab"
             aria-controls="detail-view-${view.id}"
             aria-selected="${index === 0 ? "true" : "false"}"
+            title="${view.help}"
             type="button"
             data-tab="${view.id}"
           >${view.title}</button>

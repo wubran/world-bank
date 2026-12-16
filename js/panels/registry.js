@@ -17,6 +17,16 @@ export function registerPanels(grid, panelDefinitions, store, data) {
       help.setAttribute("role", "img");
       help.setAttribute("aria-label", `About ${panelDefinition.title}`);
       help.title = panelDefinition.help;
+      help.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+      help.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      });
       summary.append(help);
     }
     shell.append(summary);

@@ -8,9 +8,16 @@ Non-obvious sections and controls include concise, keyboard-focusable help toolt
 
 Selecting or hovering an indicator loads its series lazily. The map uses an Equal Earth projection and a year slider; the summary includes coverage and per-year distribution statistics; the chart shows the cross-country median and interquartile band, or the hovered map country's series.
 
+## Explore the data
+
+- Hover over a treemap tile to preview it, or click it to keep it selected.
+- Use the year range, country subset, and coverage controls to dim indicators with insufficient data.
+- In the details pane, use the Map, Summary, and Chart tabs. Hovering a country on the map and switching to Chart shows that country's series.
+- Both main panes can be collapsed from their headings; the browser remembers the collapsed state.
+
 ## Run locally
 
-From the repository folder:
+No install or build step is needed. From the repository folder:
 
 ```powershell
 python -m http.server 8000
@@ -28,6 +35,10 @@ python build\build_data.py
 
 This downloads the WDI bulk CSV and Natural Earth geojson, then replaces the generated `data/` folder.
 
-## Deploy
+## Deploy to GitHub Pages
 
-Commit the repository and enable GitHub Pages for the repository root. The site uses relative URLs and can run from the repository root.
+1. Commit the generated `data/` files along with the site.
+2. In the repository's **Settings → Pages**, choose **Deploy from a branch**.
+3. Select the default branch and the `/(root)` folder, then save.
+
+The site uses relative URLs, so it works from the repository root on GitHub Pages. It makes no live World Bank API requests; series JSON files are fetched only when needed.

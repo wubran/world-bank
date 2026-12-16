@@ -62,8 +62,33 @@ export default {
       store.set({ ui: { activeDetailTab: tabId } });
     };
 
-    container.querySelectorAll("[data-tab]").forEach((button) => {
+    const tabs = [...container.querySelectorAll("[data-tab]")];
+    tabs.forEach((button) => {
       button.addEventListener("click", () => activate(button.dataset.tab));
+    });
+    container.addEventListener("keydown", (event) => {
+      const currentTab = event.target.closest?.("[data-tab]");
+      if (!currentTab) {
+        return;
+      }
+
+      const currentIndex = tabs.indexOf(currentTab);
+      let nextIndex = currentIndex;
+      if (event.key === "ArrowRight") {
+        nextIndex = (currentIndex + 1) % tabs.length;
+      } else if (event.key === "ArrowLeft") {
+        nextIndex = (currentIndex + tabs.length - 1) % tabs.length;
+      } else if (event.key === "Home") {
+        nextIndex = 0;
+      } else if (event.key === "End") {
+        nextIndex = tabs.length - 1;
+      } else {
+        return;
+      }
+
+      event.preventDefault();
+      tabs[nextIndex].focus();
+      activate(tabs[nextIndex].dataset.tab);
     });
 
     this.activate(container, store.state.ui.activeDetailTab || "map");

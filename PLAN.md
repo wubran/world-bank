@@ -26,7 +26,6 @@ js/
     map.js
     summary.js       // metadata + summary stats
     chart.js         // line chart of the series
-    rules-panel.js   // user controls for time range / country subset / coverage %
 data/                // generated, committed
   catalog.json
   countries.json
@@ -88,7 +87,7 @@ subscribe(fn); set(patch);   // set() merges and notifies
 ```
 
 - **Focus rule:** every data panel renders `focus = hover.series ?? selection.series[0] ?? null`. Hovering a treemap tile temporarily replaces what the map, summary, and chart show. When the pointer leaves, they revert to the selected series (or empty state). Clicking a tile sets `selection.series = [id]`.
-- **Hover debounce:** start a ~120 ms timer on tile mouseenter before setting `hover` (cancel on leave), so sweeping across tiles doesn't fire dozens of fetches.
+- **Hover debounce:** start a short timer on tile pointer movement before setting `hover` (cancel on leave), so sweeping across tiles doesn't fire dozens of fetches.
 - **Series loading:** `data.js` exposes `getSeries(id)`, which returns a cached promise. Panels `await` it. Ignore stale results (if focus changed while loading, drop the render).
 - **Design for the future now:** `selection.series` and `selection.countries` are arrays even though v1 limits series to one. Panels render from the arrays, so the later compare modes (one country set × many series, or many countries × one series) become a change to the selection rules and chart panel, not a rewrite.
 
@@ -100,15 +99,16 @@ subscribe(fn); set(patch);   // set() merges and notifies
 ```
 The registry creates the shell for each panel: a header bar with the title and a collapse toggle, plus a body. Implement collapsing with a native `<details>/<summary>` element or a CSS class toggle; the collapsed state is stored in `state.ui.collapsed` and optionally `localStorage`. **Adding a new panel = writing one file and adding one line to the list in `main.js`.** Panels must not reference each other; they communicate only through the store.
 
-**Layout** (CSS grid, no framework): a responsive grid of panel boxes. Suggested v1 arrangement: treemap on the left (tall, resizable via `ResizeObserver`), and the rules panel, map, summary, and chart stacked or tiled on the right. Collapsed panels shrink to their header. Layout is driven by CSS only so the owner can rearrange by editing CSS.
+**Layout** (CSS grid, no framework): a responsive grid of panel boxes. The chosen v1 arrangement has availability controls integrated into the treemap pane and Map, Summary, and Chart as mutually exclusive tabs in one details pane. Both panes can collapse to their headers. Layout is driven by CSS only so the owner can rearrange by editing CSS.
 
 **Panels in v1:**
 
-1. **Treemap** (`treemap.js`): `d3.treemap` over source → topic → indicator, leaf size = `nCountries` (or a constant 1; make it a single config line). Fill color = `type` (categorical scale, with a small legend). Tiles that fail the availability rule (section 6) are drawn gray with reduced opacity, but remain hoverable and clickable. Tooltip text comes from the focus panels, not a floating tooltip. The selected tile gets an outline. Group labels (topic names) shown on parent rectangles; clicking a topic may zoom into it as a later enhancement.
+1. **Treemap** (`treemap.js`): `d3.treemap` over source → topic → indicator, leaf size = `nCountries` (or a constant 1; make it a single config line). Fill color = `type` (categorical scale, with a small legend). Tiles that fail the availability rule (section 6) are drawn gray with reduced opacity, but remain hoverable and clickable. A native hover title supplies indicator and topic information without crowding the tiles. The selected tile gets an outline; clicking a topic may zoom into it as a later enhancement.
 2. **Map** (`map.js`): choropleth from `world.geojson`, Equal Earth projection (`d3.geoEqualEarth`), sequential color scale (use a log or quantile scale when the data is skewed), distinct "no data" fill, and a legend. Shows `selectedYear` (default: latest year with data inside the rules' time range). Countries outside the rules' country subset are drawn dimmed. Hover on a country shows name + value in a small readout in the panel header.
 3. **Summary / metadata** (`summary.js`): name, ID, topic, unit, type, definition, citation, coverage stats (countries with data, first/last year), and min/median/max for the displayed year. Shows the *focus* series.
 4. **Chart** (`chart.js`): line chart of the focus series. v1: show the global distribution over time (median line with 25–75% band) or, if the user hovers a country on the map, that country's line. Keep the data model "list of lines" so multiple lines drop in later.
-5. **Rules panel** (`rules-panel.js`): inputs for year range (two number inputs or sliders), country subset (dropdown of groups/regions/income levels + "all"), and minimum coverage % slider. Writes into `state.rules`. Optional; defaults mean "no restriction", so nothing is grayed out until the user sets a rule.
+5. **Availability controls** (integrated into `treemap.js`): inputs for year range, country subset (named groups, regions, income levels, or all), and minimum coverage %. They write into `state.rules`; defaults mean "no restriction", so nothing is grayed out until the user sets a rule.
+6. **Details tabs** (`detail-tabs.js`): present the map, summary, and chart one at a time in a shared pane. The views continue to render from the central store.
 
 ## 6. Availability rule (`rules.js`)
 
@@ -125,7 +125,7 @@ A pure function `isAvailable(indicatorIdx, rules, coverage, countries)` used by 
 2. **Skeleton.** `index.html`, CSS grid, store, panel registry with collapse shells and empty panels.
 3. **Treemap** with type colors, click-to-select, hover-to-focus, outline on selection.
 4. **Map + summary + chart** reacting to focus (hover preview, revert on leave).
-5. **Rules panel + graying out** in the treemap.
+5. **Availability controls + graying out** in the treemap.
 6. **Polish:** loading and empty states, legend, keyboard-accessible collapse toggles, README with rebuild and deploy instructions.
 
 ## 8. Acceptance criteria

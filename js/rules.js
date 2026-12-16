@@ -1,19 +1,16 @@
 const countryIndicesByPayload = new WeakMap();
+const selectedIndicesByRules = new WeakMap();
 
-export function isAvailable(indicatorIdx, rules, coverage, countries) {
-  const firstYear = 1960;
-  const lastYear = 2024;
-  const nYears = lastYear - firstYear + 1;
-  const stride = Math.ceil(nYears / 8);
+function getSelectedCountryIndices(rules, countries) {
+  let indicesByPayload = selectedIndicesByRules.get(rules);
+  if (!indicesByPayload) {
+    indicesByPayload = new WeakMap();
+    selectedIndicesByRules.set(rules, indicesByPayload);
+  }
 
-  const selectedCountries = rules.countrySubset;
-  const countrySet = selectedCountries ? new Set(selectedCountries) : null;
-  const countryList = countrySet
-    ? countries.countries.filter((country) => countrySet.has(country.iso3))
-    : countries.countries;
-
-  if (!countryList.length) {
-    return false;
+  let selectedIndices = indicesByPayload.get(countries);
+  if (selectedIndices) {
+    return selectedIndices;
   }
 
   let countryIndices = countryIndicesByPayload.get(countries);
@@ -24,6 +21,25 @@ export function isAvailable(indicatorIdx, rules, coverage, countries) {
     countryIndicesByPayload.set(countries, countryIndices);
   }
 
+  selectedIndices = rules.countrySubset
+    ? [...new Set(rules.countrySubset)]
+      .map((iso3) => countryIndices.get(iso3))
+      .filter((index) => index !== undefined)
+    : countries.countries.map((_, index) => index);
+  indicesByPayload.set(countries, selectedIndices);
+  return selectedIndices;
+}
+
+export function isAvailable(indicatorIdx, rules, coverage, countries) {
+  const firstYear = 1960;
+  const lastYear = 2024;
+  const nYears = lastYear - firstYear + 1;
+  const stride = Math.ceil(nYears / 8);
+  const countryIndices = getSelectedCountryIndices(rules, countries);
+  if (!countryIndices.length) {
+    return false;
+  }
+
   const yearFrom = Math.max(firstYear, Number(rules.yearFrom) || firstYear);
   const yearTo = Math.min(lastYear, Number(rules.yearTo) || lastYear);
 
@@ -31,35 +47,39 @@ export function isAvailable(indicatorIdx, rules, coverage, countries) {
     return false;
   }
 
+  const fromOffset = yearFrom - firstYear;
+  const toOffset = yearTo - firstYear;
+  const firstByte = Math.floor(fromOffset / 8);
+  const lastByte = Math.floor(toOffset / 8);
+  let firstByteMask = 0xff << (fromOffset % 8);
+  let lastByteMask = 0xff >>> (7 - (toOffset % 8));
+  if (firstByte === lastByte) {
+    firstByteMask &= lastByteMask;
+    lastByteMask = firstByteMask;
+  }
+
   let covered = 0;
 
-  for (const country of countryList) {
-    const countryIdx = countryIndices.get(country.iso3);
-    if (countryIdx === undefined) {
-      continue;
-    }
+  for (const countryIdx of countryIndices) {
     const pairOffset = (indicatorIdx * countries.countries.length + countryIdx) * stride;
-    const fromOffset = yearFrom - firstYear;
-    const toOffset = yearTo - firstYear;
-    const firstByte = Math.floor(fromOffset / 8);
-    const lastByte = Math.floor(toOffset / 8);
-    let mask = 0;
+    let hasValue = false;
 
     for (let bytePos = firstByte; bytePos <= lastByte; bytePos += 1) {
-      let byteMask = 0xff;
-      if (bytePos === firstByte) {
-        byteMask &= 0xff << (fromOffset % 8);
+      const byteMask = bytePos === firstByte
+        ? firstByteMask
+        : bytePos === lastByte
+          ? lastByteMask
+          : 0xff;
+      if (coverage[pairOffset + bytePos] & byteMask) {
+        hasValue = true;
+        break;
       }
-      if (bytePos === lastByte) {
-        byteMask &= 0xff >>> (7 - (toOffset % 8));
-      }
-      mask |= coverage[pairOffset + bytePos] & byteMask;
     }
 
-    if (mask !== 0) {
+    if (hasValue) {
       covered += 1;
     }
   }
 
-  return covered / countryList.length >= (rules.minCoverage || 0);
+  return covered / countryIndices.length >= (rules.minCoverage || 0);
 }

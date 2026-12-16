@@ -173,6 +173,7 @@ export default {
     const colors = d3.scaleOrdinal()
       .domain(types)
       .range(["#66c2a5", "#fc8d62", "#8da0cb", "#e78ac3", "#a6d854", "#b8b8b8"]);
+    this.colors = colors;
 
     const legend = container.querySelector(".treemap-legend");
     legend.innerHTML = types.map((type) =>
@@ -257,7 +258,7 @@ export default {
     tile.append("rect")
       .attr("width", (node) => node.x1 - node.x0)
       .attr("height", (node) => node.y1 - node.y0)
-      .attr("fill", (node) => colors(node.data.type))
+      .attr("fill", (node) => this.availability.get(node.data.id) ? colors(node.data.type) : "#b8b8b8")
       .attr("opacity", (node) => this.availability.get(node.data.id) ? 1 : 0.28)
       .attr("stroke", (node) => node.data.id === selectedId ? "#111827" : "#fff")
       .attr("stroke-width", (node) => node.data.id === selectedId ? 3 : 0.5);
@@ -288,6 +289,7 @@ export default {
       .selectAll("g[role='button']");
 
     tile.select("rect")
+      .attr("fill", (node) => this.availability.get(node.data.id) ? this.colors(node.data.type) : "#b8b8b8")
       .attr("opacity", (node) => this.availability.get(node.data.id) ? 1 : 0.28)
       .attr("stroke", (node) => node.data.id === selectedId ? "#111827" : "#fff")
       .attr("stroke-width", (node) => node.data.id === selectedId ? 3 : 0.5);

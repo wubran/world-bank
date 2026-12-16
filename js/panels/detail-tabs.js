@@ -1,0 +1,80 @@
+import mapPanel from "./map.js";
+import summaryPanel from "./summary.js";
+import chartPanel from "./chart.js";
+
+const views = [
+  { id: "map", title: "Map", panel: mapPanel },
+  { id: "summary", title: "Summary", panel: summaryPanel },
+  { id: "chart", title: "Chart", panel: chartPanel },
+];
+
+export default {
+  id: "details",
+  title: "Series details",
+  defaultCollapsed: false,
+  init(container, store, data) {
+    container.innerHTML = `
+      <div class="detail-tabs" role="tablist" aria-label="Series details">
+        ${views.map((view, index) => `
+          <button
+            class="detail-tab"
+            id="detail-tab-${view.id}"
+            role="tab"
+            aria-controls="detail-view-${view.id}"
+            aria-selected="${index === 0 ? "true" : "false"}"
+            type="button"
+            data-tab="${view.id}"
+          >${view.title}</button>
+        `).join("")}
+      </div>
+      ${views.map((view, index) => `
+        <section
+          class="detail-tab-view"
+          id="detail-view-${view.id}"
+          role="tabpanel"
+          aria-labelledby="detail-tab-${view.id}"
+          ${index === 0 ? "" : "hidden"}
+        ></section>
+      `).join("")}
+    `;
+
+    for (const view of views) {
+      view.panel.init(
+        container.querySelector(`#detail-view-${view.id}`),
+        store,
+        data,
+      );
+    }
+
+    const activate = (tabId) => {
+      store.set({ ui: { activeDetailTab: tabId } });
+    };
+
+    container.querySelectorAll("[data-tab]").forEach((button) => {
+      button.addEventListener("click", () => activate(button.dataset.tab));
+    });
+
+    this.activate(container, store.state.ui.activeDetailTab || "map");
+  },
+  activate(container, tabId) {
+    const activeId = views.some((view) => view.id === tabId) ? tabId : "map";
+    container.querySelectorAll("[data-tab]").forEach((button) => {
+      const active = button.dataset.tab === activeId;
+      button.setAttribute("aria-selected", String(active));
+      button.tabIndex = active ? 0 : -1;
+    });
+    container.querySelectorAll(".detail-tab-view").forEach((view) => {
+      view.hidden = view.id !== `detail-view-${activeId}`;
+    });
+  },
+  render(nextState) {
+    for (const view of views) {
+      view.panel.render(nextState);
+    }
+
+    const container = document.querySelector(".panel-details .panel-body");
+    if (container) {
+      this.activate(container, nextState.ui.activeDetailTab || "map");
+    }
+  },
+};

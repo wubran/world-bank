@@ -1,6 +1,7 @@
 :root {
   color-scheme: light;
-  font-family: system-ui, -apple-system, BlinkelessMacSystemFont, "Segoe UI", sans-serif;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 16px;
   --border: #d8dee4;
   --surface: #ffffff;
   --surface-muted: #f6f8fa;
@@ -19,12 +20,20 @@ body {
   background: #eef2f5;
 }
 
+@media (min-width: 761px) {
+  body {
+    height: 100vh;
+    overflow: hidden;
+  }
+}
+
 .app-header {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 1rem;
-  padding: 1rem 1.25rem;
+  height: 64px;
+  padding: 0.75rem 1.25rem;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
 }
@@ -43,9 +52,12 @@ body {
 .panel-grid {
   display: grid;
   grid-template-columns: minmax(320px, 3fr) minmax(280px, 2fr);
-  gap: 1rem;
-  padding: 1rem;
-  align-items: start;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0.75rem;
+  height: calc(100vh - 64px);
+  min-height: 0;
+  align-items: stretch;
 }
 
 .panel {
@@ -96,33 +108,142 @@ body {
 
 .panel-body {
   min-height: 120px;
-  padding: 1rem;
+  padding: 0.75rem;
 }
 
 .panel-treemap {
-  min-height: 620px;
+  position: relative;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.panel.panel-treemap[open] > .panel-body {
+  position: absolute;
+  inset: 48px 0 0;
+  display: flex;
+  height: auto;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.treemap-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex: 0 0 30px;
+  min-width: 0;
+  height: 30px;
+  overflow: hidden;
+}
+
+.treemap-meta .panel-status {
+  margin: 0;
+  min-width: 0;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.treemap-legend {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  flex: 0 0 auto;
+  gap: 0.25rem 0.65rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.treemap-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.treemap-legend i {
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 2px;
+}
+
+.treemap-canvas {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+}
+
+.treemap-canvas svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.panel-details {
+  position: relative;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.panel.panel-details[open] > .panel-body {
+  position: absolute;
+  inset: 48px 0 0;
+  height: auto;
+  overflow: hidden;
 }
 
 .availability-rules {
   display: grid;
-  grid-template-columns: repeat(2, minmax(110px, 1fr));
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
-  padding-bottom: 0.75rem;
+  grid-template-columns: minmax(130px, 0.7fr) minmax(130px, 0.7fr) minmax(210px, 1.2fr) minmax(260px, 1.5fr);
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  padding-bottom: 0.5rem;
   border-bottom: 1px solid var(--border);
 }
 
 .availability-rules label {
-  display: grid;
-  gap: 0.35rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  white-space: nowrap;
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
 }
 
 .availability-rules input,
 .availability-rules select {
   min-width: 0;
-  width: 100%;
+}
+
+.availability-rules input[type="number"] {
+  width: 5.2rem;
+}
+
+.availability-rules select {
+  flex: 1;
+}
+
+.availability-rules .coverage-control {
+  gap: 0.5rem;
+}
+
+.availability-rules input[type="range"] {
+  flex: 1;
+  width: 3rem;
+}
+
+.availability-rules output {
+  min-width: 2.5rem;
+  text-align: right;
 }
 
 .detail-tabs {
@@ -179,13 +300,49 @@ body {
   .app-header {
     align-items: flex-start;
     flex-direction: column;
+    height: auto;
   }
 
   .panel-grid {
     grid-template-columns: 1fr;
+    height: auto;
   }
 
   .panel-treemap {
     grid-row: auto;
+    height: auto;
+  }
+
+  .panel-treemap .panel-body,
+  .panel-details .panel-body {
+    height: auto;
+  }
+
+  .panel.panel-treemap[open] > .panel-body,
+  .panel.panel-details[open] > .panel-body {
+    position: static;
+    inset: auto;
+    height: auto;
+  }
+
+  .panel-details {
+    height: auto;
+  }
+
+  .treemap-canvas {
+    height: 520px;
+    min-height: 360px;
+  }
+}
+
+@media (min-width: 851px) and (max-width: 1340px) {
+  .availability-rules {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 850px) {
+  .availability-rules {
+    grid-template-columns: 1fr;
   }
 }

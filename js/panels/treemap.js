@@ -1,3 +1,7 @@
+import * as d3 from "https://cdn.jsdelivr.net/npm/d3@7/+esm";
+import { set } from "../state.js";
+import { isAvailable } from "../rules.js";
+
 export default {
   id: "treemap",
   title: "Indicator treemap",
@@ -16,13 +20,16 @@ export default {
             <option value="">All countries</option>
           </select>
         </label>
-        <label>Minimum coverage
+        <label class="coverage-control">Minimum coverage
           <input type="range" name="minCoverage" min="0" max="100" value="0">
           <output>0%</output>
         </label>
       </form>
-      <p class="panel-status">Indicator treemap is ready for milestone 3.</p>
-      <div class="empty-state"><span>Select an indicator after the treemap panel is implemented.</span></div>
+      <div class="treemap-meta">
+        <p class="panel-status">Choose an indicator</p>
+        <div class="treemap-legend" aria-label="Indicator type legend"></div>
+      </div>
+      <div class="treemap-canvas" role="img" aria-label="Hierarchy of World Bank indicators"></div>
     `;
 
     const subset = container.querySelector('[name="countrySubset"]');
@@ -75,6 +82,193 @@ export default {
         },
       });
     });
+
+    this.container = container;
+    this.store = store;
+    this.data = data;
+    this.hoverTimer = null;
+    this.hoverCandidate = null;
+    this.availability = new Map();
+    this.lastSize = { width: 0, height: 0 };
+
+    const canvas = container.querySelector(".treemap-canvas");
+    canvas.addEventListener("pointermove", (event) => {
+      const tile = event.target.closest?.("g[role='button']");
+      if (!tile) {
+        if (this.hoverTimer !== null) {
+          clearTimeout(this.hoverTimer);
+          this.hoverTimer = null;
+          this.hoverCandidate = store.state.hover.series;
+        }
+        return;
+      }
+
+      const indicatorId = d3.select(tile).datum()?.data.id;
+      if (!indicatorId || indicatorId === this.hoverCandidate) {
+        return;
+      }
+
+      this.hoverCandidate = indicatorId;
+      clearTimeout(this.hoverTimer);
+      this.hoverTimer = setTimeout(() => {
+        this.hoverTimer = null;
+        set({ hover: { series: indicatorId } });
+      }, 70);
+    });
+    canvas.addEventListener("pointerleave", () => {
+      clearTimeout(this.hoverTimer);
+      this.hoverTimer = null;
+      this.hoverCandidate = null;
+      set({ hover: { series: null } });
+    });
+
+    this.build(container, store, data);
+
+    this.resizeObserver = new ResizeObserver(([entry]) => {
+      const width = Math.floor(entry.contentRect.width);
+      const height = Math.floor(entry.contentRect.height);
+      if (width !== this.lastSize.width || height !== this.lastSize.height) {
+        this.build(container, store, data);
+      }
+    });
+    this.resizeObserver.observe(container.querySelector(".treemap-canvas"));
   },
-  render() {},
+  build(container, store, data) {
+    const canvas = container.querySelector(".treemap-canvas");
+    const width = Math.floor(canvas.clientWidth);
+    const height = Math.floor(canvas.clientHeight);
+    if (!width || !height) {
+      return;
+    }
+    this.lastSize = { width, height };
+
+    const types = ["percent", "currency", "count", "rate", "index", "other"];
+    const colors = d3.scaleOrdinal()
+      .domain(types)
+      .range(["#66c2a5", "#fc8d62", "#8da0cb", "#e78ac3", "#a6d854", "#b8b8b8"]);
+
+    const legend = container.querySelector(".treemap-legend");
+    legend.innerHTML = types.map((type) =>
+      `<span><i style="background:${colors(type)}"></i>${type}</span>`
+    ).join("");
+
+    this.availability.clear();
+    for (const indicator of data.catalog.indicators) {
+      this.availability.set(
+        indicator.id,
+        isAvailable(indicator.idx, store.state.rules, data.coverage, data.countries),
+      );
+    }
+
+    const rootData = { name: "World Development Indicators", source: "WDI", children: [] };
+    const topics = d3.group(data.catalog.indicators, (indicator) => {
+      const topic = indicator.topic || "Other";
+      return topic.includes(":") ? topic.split(":")[0].trim() : topic;
+    });
+
+    for (const [topicName, indicators] of topics) {
+      const subtopics = d3.group(indicators, (indicator) => {
+        const topic = indicator.topic || "Other";
+        const pieces = topic.split(":");
+        return pieces.length > 1 ? pieces[1].trim() : "General";
+      });
+      rootData.children.push({
+        name: topicName,
+        children: [...subtopics].map(([subtopicName, subIndicators]) => ({
+          name: subtopicName,
+          children: subIndicators.map((indicator) => ({
+            name: indicator.name,
+            id: indicator.id,
+            value: indicator.nCountries || 1,
+            type: indicator.type,
+          })),
+        })),
+      });
+    }
+
+    const root = d3.hierarchy(rootData)
+      .sum((node) => node.children ? 0 : node.value)
+      .sort((a, b) => b.value - a.value);
+
+    d3.treemap()
+      .tile(d3.treemapSquarify)
+      .size([width, height])
+      .paddingOuter(2)
+      .paddingTop(2)
+      .paddingInner(1)
+      .round(true)(root);
+
+    d3.select(canvas).selectAll("*").remove();
+    const svg = d3.select(canvas)
+      .append("svg")
+      .attr("width", width)
+      .attr("height", height)
+      .attr("viewBox", `0 0 ${width} ${height}`)
+      .attr("role", "presentation");
+
+    const leaves = root.leaves();
+    const selectedId = store.state.selection.series[0] || null;
+
+    const tile = svg.append("g")
+      .selectAll("g")
+      .data(leaves)
+      .join("g")
+      .attr("transform", (node) => `translate(${node.x0},${node.y0})`)
+      .attr("tabindex", 0)
+      .attr("role", "button")
+      .attr("aria-label", (node) => `${node.data.name}, ${node.data.type}`)
+      .on("click", (_, node) => {
+        set({ selection: { series: [node.data.id], countries: [] } });
+      })
+      .on("keydown", (event, node) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          set({ selection: { series: [node.data.id], countries: [] } });
+        }
+      });
+
+    tile.append("rect")
+      .attr("width", (node) => node.x1 - node.x0)
+      .attr("height", (node) => node.y1 - node.y0)
+      .attr("fill", (node) => colors(node.data.type))
+      .attr("opacity", (node) => this.availability.get(node.data.id) ? 1 : 0.28)
+      .attr("stroke", (node) => node.data.id === selectedId ? "#111827" : "#fff")
+      .attr("stroke-width", (node) => node.data.id === selectedId ? 3 : 0.5);
+
+    tile.append("title")
+      .text((node) => {
+        const groups = node.ancestors().slice(1).reverse().map((ancestor) => ancestor.data.name);
+        return `${node.data.name}\n${groups.join(" › ")}\nType: ${node.data.type}`;
+      });
+  },
+  render(nextState) {
+    if (!this.container || !this.container.querySelector("svg")) {
+      return;
+    }
+
+    if (nextState.rules !== this.lastRules) {
+      this.lastRules = nextState.rules;
+      for (const indicator of this.data.catalog.indicators) {
+        this.availability.set(
+          indicator.id,
+          isAvailable(indicator.idx, nextState.rules, this.data.coverage, this.data.countries),
+        );
+      }
+    }
+
+    const selectedId = nextState.selection.series[0] || null;
+    const tile = d3.select(this.container).select(".treemap-canvas svg")
+      .selectAll("g[role='button']");
+
+    tile.select("rect")
+      .attr("opacity", (node) => this.availability.get(node.data.id) ? 1 : 0.28)
+      .attr("stroke", (node) => node.data.id === selectedId ? "#111827" : "#fff")
+      .attr("stroke-width", (node) => node.data.id === selectedId ? 3 : 0.5);
+
+    const focusedId = nextState.hover.series || selectedId;
+    const focusedIndicator = this.data.catalog.indicators.find((item) => item.id === focusedId);
+    this.container.querySelector(".panel-status").textContent = focusedIndicator
+      ? `${focusedIndicator.name} (${focusedIndicator.id})`
+      : "Choose an indicator";
+  },
 };

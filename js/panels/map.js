@@ -1,8 +1,8 @@
 import * as d3 from "https://cdn.jsdelivr.net/npm/d3@7/+esm";
 import { getSeries } from "../data.js";
 
-const NO_DATA = "#d8dee4";
-const PALETTE = d3.schemeBlues[5];
+const NO_DATA = "#aeb8c2";
+const PALETTE = ["#d6e5f5", "#a2c6e2", "#6baed6", "#3182bd", "#08519c"];
 const formatValue = new Intl.NumberFormat(undefined, {
   maximumSignificantDigits: 4,
 });
@@ -46,12 +46,14 @@ export default {
     container.innerHTML = `
       <div class="map-toolbar">
         <span class="map-series-name">No indicator selected</span>
-        <label class="map-year-control">
-          Year
-          <input type="range" min="1960" max="2024" value="2024" aria-label="Map year">
-          <output>2024</output>
-        </label>
-        <span class="map-readout" role="status">Hover over a country for its value.</span>
+        <div class="map-toolbar-controls">
+          <label class="map-year-control">
+            Year
+            <input type="range" min="1960" max="2024" value="2024" aria-label="Map year">
+            <output>2024</output>
+          </label>
+          <span class="map-readout" role="status">Hover over a country for its value.</span>
+        </div>
       </div>
       <div class="map-legend" aria-label="Map value legend"></div>
       <div class="map-canvas" role="img" aria-label="Map of indicator values by country">

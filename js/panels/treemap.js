@@ -4,8 +4,8 @@ import { isAvailable } from "../rules.js";
 
 export default {
   id: "treemap",
-  title: "Indicator treemap",
-  help: "Each tile is an indicator; tile area reflects the number of countries with data. Color shows its data type. Dimmed tiles do not meet the availability rule.",
+  title: "Series picker",
+  help: "Each tile is an indicator series; tile area reflects the number of countries with data. Color shows its data type. Dimmed tiles do not meet the availability rule.",
   defaultCollapsed: false,
   init(container, store, data) {
     container.innerHTML = `
@@ -47,10 +47,10 @@ export default {
         </div>
       </form>
       <div class="treemap-meta">
-        <p class="panel-status">Choose an indicator</p>
+        <p class="panel-status">Choose a series</p>
         <div class="treemap-legend" aria-label="Indicator type legend"></div>
       </div>
-      <div class="treemap-canvas" role="img" aria-label="Hierarchy of World Bank indicators"></div>
+      <div class="treemap-canvas" role="group" aria-label="World Bank indicators"></div>
     `;
 
     const subset = container.querySelector('[name="countrySubset"]');
@@ -115,6 +115,8 @@ export default {
     this.data = data;
     this.hoverTimer = null;
     this.hoverCandidate = null;
+    this.highlightedId = null;
+    this.lastPointerPosition = null;
     this.availability = new Map();
     this.lastSize = { width: 0, height: 0 };
 
@@ -130,8 +132,17 @@ export default {
         return;
       }
 
-      const indicatorId = d3.select(tile).datum()?.data.id;
-      if (!indicatorId || indicatorId === this.hoverCandidate) {
+      const node = d3.select(tile).datum();
+      const indicatorId = node?.data.id;
+      if (!indicatorId) {
+        return;
+      }
+
+      this.lastPointerPosition = { x: event.clientX, y: event.clientY };
+      this.setActiveTile(node);
+      this.showTooltip(node, event.clientX, event.clientY);
+
+      if (indicatorId === this.hoverCandidate) {
         return;
       }
 
@@ -142,10 +153,52 @@ export default {
         set({ hover: { series: indicatorId } });
       }, 70);
     });
+    canvas.addEventListener("focusin", (event) => {
+      const tile = event.target.closest?.("g[role='button']");
+      if (!tile) {
+        return;
+      }
+
+      const node = d3.select(tile).datum();
+      const indicatorId = node?.data.id;
+      if (!indicatorId) {
+        return;
+      }
+
+      this.hoverCandidate = indicatorId;
+      const bounds = tile.getBoundingClientRect();
+      this.lastPointerPosition = {
+        x: bounds.left + bounds.width / 2,
+        y: bounds.top + bounds.height / 2,
+      };
+      this.setActiveTile(node);
+      this.showTooltip(node, this.lastPointerPosition.x, this.lastPointerPosition.y);
+      clearTimeout(this.hoverTimer);
+      this.hoverTimer = setTimeout(() => {
+        this.hoverTimer = null;
+        set({ hover: { series: indicatorId } });
+      }, 70);
+    });
+    canvas.addEventListener("focusout", (event) => {
+      if (canvas.contains(event.relatedTarget) || canvas.matches(":hover")) {
+        return;
+      }
+
+      clearTimeout(this.hoverTimer);
+      this.hoverTimer = null;
+      this.hoverCandidate = null;
+      this.clearActiveTile();
+      this.lastPointerPosition = null;
+      this.hideTooltip();
+      set({ hover: { series: null } });
+    });
     canvas.addEventListener("pointerleave", () => {
       clearTimeout(this.hoverTimer);
       this.hoverTimer = null;
       this.hoverCandidate = null;
+      this.clearActiveTile();
+      this.lastPointerPosition = null;
+      this.hideTooltip();
       set({ hover: { series: null } });
     });
 
@@ -167,12 +220,13 @@ export default {
     if (!width || !height) {
       return;
     }
+    this.highlightedId = null;
     this.lastSize = { width, height };
 
     const types = ["percent", "currency", "count", "rate", "index", "other"];
     const colors = d3.scaleOrdinal()
       .domain(types)
-      .range(["#66c2a5", "#fc8d62", "#8da0cb", "#e78ac3", "#a6d854", "#b8b8b8"]);
+      .range(["#66c2a5", "#fc8d62", "#d9bd68", "#e78ac3", "#a6d854", "#b8b8b8"]);
     this.colors = colors;
 
     const legend = container.querySelector(".treemap-legend");
@@ -208,6 +262,7 @@ export default {
             name: indicator.name,
             id: indicator.id,
             value: indicator.nCountries || 1,
+            nCountries: indicator.nCountries || 0,
             type: indicator.type,
           })),
         })),
@@ -234,6 +289,14 @@ export default {
       .attr("viewBox", `0 0 ${width} ${height}`)
       .attr("role", "presentation");
 
+    const tooltip = document.createElement("div");
+    tooltip.className = "treemap-tooltip";
+    tooltip.id = "treemap-hover-tooltip";
+    tooltip.setAttribute("role", "tooltip");
+    tooltip.hidden = true;
+    canvas.append(tooltip);
+    this.tooltip = tooltip;
+
     const leaves = root.leaves();
     const selectedId = store.state.selection.series[0] || null;
 
@@ -244,7 +307,13 @@ export default {
       .attr("transform", (node) => `translate(${node.x0},${node.y0})`)
       .attr("tabindex", 0)
       .attr("role", "button")
-      .attr("aria-label", (node) => `${node.data.name}, ${node.data.type}`)
+      .attr("aria-label", (node) => {
+        const path = node.ancestors()
+          .filter((ancestor) => ancestor.depth > 0 && ancestor.depth < node.depth)
+          .reverse()
+          .map((ancestor) => ancestor.data.name);
+        return `${node.data.name}, ${path.join(", ")}, ${node.data.type}`;
+      })
       .on("click", (_, node) => {
         set({ selection: { series: [node.data.id], countries: [] } });
       })
@@ -263,11 +332,128 @@ export default {
       .attr("stroke", (node) => node.data.id === selectedId ? "#111827" : "#fff")
       .attr("stroke-width", (node) => node.data.id === selectedId ? 3 : 0.5);
 
-    tile.append("title")
-      .text((node) => {
-        const groups = node.ancestors().slice(1).reverse().map((ancestor) => ancestor.data.name);
-        return `${node.data.name}\n${groups.join(" › ")}\nType: ${node.data.type}`;
-      });
+    this.hierarchyLayer = svg.append("g")
+      .attr("class", "treemap-hierarchy-highlights")
+      .attr("pointer-events", "none");
+
+    const activeId = this.hoverCandidate || store.state.hover.series;
+    const activeNode = leaves.find((node) => node.data.id === activeId);
+    if (activeNode) {
+      this.setActiveTile(activeNode);
+      if (this.lastPointerPosition) {
+        this.showTooltip(activeNode, this.lastPointerPosition.x, this.lastPointerPosition.y);
+      }
+    }
+  },
+  showTooltip(node, clientX, clientY) {
+    const tooltip = this.tooltip;
+    if (!tooltip) {
+      return;
+    }
+
+    const isAvailable = this.availability.get(node.data.id);
+    if (
+      tooltip.dataset.indicatorId !== node.data.id ||
+      tooltip.dataset.available !== String(isAvailable)
+    ) {
+      tooltip.replaceChildren();
+      const heading = document.createElement("div");
+      heading.className = "treemap-tooltip-heading";
+      const type = document.createElement("span");
+      type.className = "treemap-tooltip-type";
+      const availability = document.createElement("span");
+      availability.className = "treemap-tooltip-availability";
+      const name = document.createElement("strong");
+      name.className = "treemap-tooltip-name";
+      const path = document.createElement("div");
+      path.className = "treemap-tooltip-path";
+      const coverage = document.createElement("div");
+      coverage.className = "treemap-tooltip-coverage";
+
+      const ancestors = node.ancestors()
+        .filter((ancestor) => ancestor.depth > 0 && ancestor.depth < node.depth)
+        .reverse();
+      type.textContent = node.data.type;
+      type.style.setProperty("--indicator-color", this.colors(node.data.type));
+      availability.textContent = isAvailable ? "Meets coverage rule" : "Below coverage rule";
+      availability.classList.toggle("is-unavailable", !isAvailable);
+      name.textContent = node.data.name;
+      const source = document.createElement("span");
+      source.className = "treemap-tooltip-path-source";
+      source.textContent = "WDI";
+      path.append(source);
+      for (const ancestor of ancestors) {
+        const separator = document.createElement("span");
+        separator.className = "treemap-tooltip-path-separator";
+        separator.textContent = "›";
+        const directory = document.createElement("span");
+        directory.className = ancestor.depth === 1
+          ? "treemap-tooltip-directory-topic"
+          : "treemap-tooltip-directory-subtopic";
+        directory.textContent = ancestor.data.name;
+        path.append(separator, directory);
+      }
+      coverage.textContent = `${node.data.nCountries.toLocaleString()} countries with data`;
+      heading.append(type, availability);
+      tooltip.append(heading, name, path, coverage);
+      tooltip.dataset.indicatorId = node.data.id;
+      tooltip.dataset.available = String(isAvailable);
+    }
+
+    tooltip.hidden = false;
+    const canvasBounds = this.container.querySelector(".treemap-canvas").getBoundingClientRect();
+    const leftOfPointer = clientX - canvasBounds.left + 14;
+    const topOfPointer = clientY - canvasBounds.top + 14;
+    const left = leftOfPointer + tooltip.offsetWidth > canvasBounds.width - 8
+      ? clientX - canvasBounds.left - tooltip.offsetWidth - 14
+      : leftOfPointer;
+    const top = topOfPointer + tooltip.offsetHeight > canvasBounds.height - 8
+      ? clientY - canvasBounds.top - tooltip.offsetHeight - 14
+      : topOfPointer;
+    tooltip.style.left = `${Math.max(8, Math.min(left, canvasBounds.width - tooltip.offsetWidth - 8))}px`;
+    tooltip.style.top = `${Math.max(8, Math.min(top, canvasBounds.height - tooltip.offsetHeight - 8))}px`;
+  },
+  hideTooltip() {
+    if (this.tooltip) {
+      this.tooltip.hidden = true;
+    }
+  },
+  setActiveTile(node) {
+    if (this.highlightedId === node.data.id) {
+      return;
+    }
+
+    this.highlightedId = node.data.id;
+    d3.select(this.container).select(".treemap-canvas svg")
+      .selectAll("g[role='button']")
+      .classed("is-active-hover", (tile) => tile.data.id === this.highlightedId);
+    this.highlightHierarchy(node);
+  },
+  clearActiveTile() {
+    this.highlightedId = null;
+    if (this.container) {
+      d3.select(this.container).select(".treemap-canvas svg")
+        .selectAll("g.is-active-hover")
+        .classed("is-active-hover", false);
+    }
+    this.hierarchyLayer?.selectAll("*").remove();
+  },
+  highlightHierarchy(node) {
+    const ancestors = node.ancestors()
+      .filter((ancestor) => ancestor.depth > 0 && ancestor.depth < node.depth)
+      .sort((a, b) => a.depth - b.depth);
+
+    this.hierarchyLayer.selectAll("*").remove();
+    this.hierarchyLayer.selectAll("rect")
+      .data(ancestors)
+      .join("rect")
+      .attr("class", (ancestor) => ancestor.depth === 1
+        ? "treemap-path-outline treemap-path-topic"
+        : "treemap-path-outline treemap-path-subtopic")
+      .attr("x", (ancestor) => ancestor.x0)
+      .attr("y", (ancestor) => ancestor.y0)
+      .attr("width", (ancestor) => ancestor.x1 - ancestor.x0)
+      .attr("height", (ancestor) => ancestor.y1 - ancestor.y0);
   },
   render(nextState) {
     if (!this.container || !this.container.querySelector("svg")) {
@@ -288,6 +474,7 @@ export default {
     const tile = d3.select(this.container).select(".treemap-canvas svg")
       .selectAll("g[role='button']");
 
+    tile.classed("is-selected", (node) => node.data.id === selectedId);
     tile.select("rect")
       .attr("fill", (node) => this.availability.get(node.data.id) ? this.colors(node.data.type) : "#b8b8b8")
       .attr("opacity", (node) => this.availability.get(node.data.id) ? 1 : 0.28)
@@ -298,6 +485,6 @@ export default {
     const focusedIndicator = this.data.catalog.indicators.find((item) => item.id === focusedId);
     this.container.querySelector(".panel-status").textContent = focusedIndicator
       ? `${focusedIndicator.name} (${focusedIndicator.id})`
-      : "Choose an indicator";
+      : "Choose a series";
   },
 };

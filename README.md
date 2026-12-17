@@ -2,7 +2,7 @@
 
 A static World Bank data explorer built with plain HTML, CSS, JavaScript, and D3 v7.
 
-The workspace uses two main panes: a treemap with availability controls in its header, and a tabbed pane for the map, summary, and chart.
+The workspace uses two main panes: a Series picker (treemap) with availability controls, and a tabbed pane for the map, summary, and chart.
 
 Non-obvious sections and controls include concise, keyboard-focusable help tooltips.
 
@@ -10,7 +10,7 @@ Selecting or hovering an indicator loads its series lazily. The map uses an Equa
 
 ## Explore the data
 
-- Hover over a treemap tile to preview it, or click it to keep it selected.
+- Hover over a picker tile to see its type, coverage, and topic path; the tile and its topic/subtopic are outlined. Click it to keep it selected.
 - Use the year range, country subset, and coverage controls to dim indicators with insufficient data.
 - In the details pane, use the Map, Summary, and Chart tabs. Hovering a country on the map and switching to Chart shows that country's series.
 - Both main panes can be collapsed from their headings; the browser remembers the collapsed state.

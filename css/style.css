@@ -650,6 +650,55 @@ textarea {
   overflow-wrap: anywhere;
 }
 
+.summary-country-list {
+  margin-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.summary-country-list > summary {
+  cursor: pointer;
+  padding: 0.5rem 0;
+  color: #343b44;
+  font-weight: 600;
+}
+
+.summary-country-table-wrap {
+  max-height: 15rem;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.summary-country-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.summary-country-table th,
+.summary-country-table td {
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid #e6eaee;
+  text-align: left;
+}
+
+.summary-country-table th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-muted);
+  color: #343b44;
+  font-weight: 600;
+}
+
+.summary-country-table th:last-child,
+.summary-country-table td:last-child {
+  text-align: right;
+}
+
+.summary-country-table tr:last-child td {
+  border-bottom: 0;
+}
+
 .chart-legend {
   display: flex;
   align-items: center;

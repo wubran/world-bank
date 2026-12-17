@@ -31,7 +31,7 @@ export default {
             class="help-button"
             type="button"
             aria-label="About country subset"
-            title="Choose a named group, region, or income group. Availability is evaluated only within that set."
+            title="Choose a named group, region, or income group. Availability is evaluated only within that set; selecting a geographic region also zooms the map to it."
           >i</button>
         </div>
         <div class="coverage-control">

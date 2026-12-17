@@ -22,6 +22,7 @@ import shutil
 import sys
 import urllib.request
 import zipfile
+from datetime import date
 from pathlib import Path
 
 
@@ -339,7 +340,11 @@ def main() -> int:
     for indicator in indicators:
         indicator.update(stats[indicator["id"]])
 
-    catalog = {"years": [YEARS[0], YEARS[-1]], "indicators": indicators}
+    catalog = {
+        "years": [YEARS[0], YEARS[-1]],
+        "accessed": date.today().isoformat(),
+        "indicators": indicators,
+    }
     (DATA_DIR / "catalog.json").write_text(
         json.dumps(catalog, ensure_ascii=False, separators=(",", ":")),
         encoding="utf-8",

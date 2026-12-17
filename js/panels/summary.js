@@ -1,18 +1,15 @@
 import { getSeries } from "../data.js";
 
-const numberFormat = new Intl.NumberFormat(undefined, {
-  maximumSignificantDigits: 5,
-});
-
-function median(sortedValues) {
-  const middle = Math.floor(sortedValues.length / 2);
-  return sortedValues.length % 2
-    ? sortedValues[middle]
-    : (sortedValues[middle - 1] + sortedValues[middle]) / 2;
-}
-
-function formatValue(value) {
-  return Number.isFinite(value) ? numberFormat.format(value) : "—";
+function formatAccessDate(value) {
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isNaN(date.valueOf())
+    ? value
+    : new Intl.DateTimeFormat(undefined, {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      timeZone: "UTC",
+    }).format(date);
 }
 
 export default {
@@ -26,6 +23,17 @@ export default {
         <h2 class="summary-name"></h2>
         <p class="summary-identifier"></p>
         <dl class="summary-details"></dl>
+        <details class="summary-country-list">
+          <summary class="summary-country-heading"></summary>
+          <div class="summary-country-table-wrap">
+            <table class="summary-country-table">
+              <thead>
+                <tr><th scope="col">Country</th><th scope="col">Code</th><th scope="col">Years with data</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </details>
       </article>
     `;
 
@@ -36,6 +44,7 @@ export default {
     this.requestGeneration = 0;
     this.series = null;
     this.renderedKey = "";
+    this.renderedCountryRange = "";
   },
   render(state) {
     if (!this.container) {
@@ -96,18 +105,11 @@ export default {
     const yearFrom = Math.max(this.series.years[0], Number(state.rules.yearFrom));
     const yearTo = Math.min(this.series.years[1], Number(state.rules.yearTo));
     const validRange = yearFrom <= yearTo;
-    const selectedYear = Number(state.ui.selectedYear ?? indicator.lastYear);
-    const hasSelectedYear = validRange && selectedYear >= yearFrom && selectedYear <= yearTo;
-    const renderKey = `${indicator.id}|${selectedYear}|${validRange}`;
+    const renderKey = `${indicator.id}|${yearFrom}|${yearTo}|${validRange}`;
     if (renderKey === this.renderedKey) {
       return;
     }
     this.renderedKey = renderKey;
-    const yearIndex = selectedYear - this.series.years[0];
-    const values = hasSelectedYear ? Object.values(this.series.values)
-      .map((countryValues) => countryValues[yearIndex])
-      .filter((value) => typeof value === "number" && Number.isFinite(value))
-      .sort((a, b) => a - b) : [];
     const facts = [
       ["Topic", indicator.topic],
       ["Source", indicator.source],
@@ -115,12 +117,16 @@ export default {
       ["Data type", indicator.type],
       ["Countries with data", indicator.nCountries],
       ["Available years", `${indicator.firstYear ?? "—"}–${indicator.lastYear ?? "—"}`],
-      [validRange ? `Values in ${selectedYear}` : "Values", validRange ? values.length : "No valid year range"],
-      [`Minimum in ${selectedYear}`, values.length ? formatValue(values[0]) : "No data"],
-      [`Median in ${selectedYear}`, values.length ? formatValue(median(values)) : "No data"],
-      [`Maximum in ${selectedYear}`, values.length ? formatValue(values[values.length - 1]) : "No data"],
       ["Definition", indicator.definition || "Not provided"],
       ["Citation", indicator.citation || "Not provided"],
+      ["Source accessed", this.data.catalog.accessed
+        ? formatAccessDate(this.data.catalog.accessed)
+        : "Not recorded"],
+      {
+        label: "Source data",
+        href: `https://api.worldbank.org/v2/en/indicator/${encodeURIComponent(indicator.id)}?downloadformat=csv`,
+        value: "Download series CSV (ZIP)",
+      },
     ];
 
     const status = this.container.querySelector(".panel-status");
@@ -132,14 +138,86 @@ export default {
 
     const details = content.querySelector(".summary-details");
     details.replaceChildren();
-    for (const [label, value] of facts) {
+    for (const fact of facts) {
+      const { label, value, href } = Array.isArray(fact)
+        ? { label: fact[0], value: fact[1], href: null }
+        : fact;
       const term = document.createElement("dt");
       term.textContent = label;
       const description = document.createElement("dd");
-      description.textContent = value === undefined || value === null
-        ? "—"
-        : String(value);
+      if (href) {
+        const link = document.createElement("a");
+        link.href = href;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = value;
+        description.append(link);
+      } else {
+        description.textContent = value === undefined || value === null
+          ? "—"
+          : String(value);
+      }
       details.append(term, description);
+    }
+
+    const countryRangeKey = `${indicator.id}|${yearFrom}|${yearTo}|${validRange}`;
+    if (countryRangeKey !== this.renderedCountryRange) {
+      this.renderedCountryRange = countryRangeKey;
+      this.renderCountryList(yearFrom, yearTo, validRange);
+    }
+  },
+  renderCountryList(yearFrom, yearTo, validRange) {
+    const details = this.container.querySelector(".summary-country-list");
+    const heading = details.querySelector(".summary-country-heading");
+    const tbody = details.querySelector("tbody");
+    const entries = [];
+    if (validRange) {
+      const firstIndex = Math.max(0, Math.ceil(yearFrom) - this.series.years[0]);
+      const lastIndex = Math.min(
+        this.series.years[1] - this.series.years[0],
+        Math.floor(yearTo) - this.series.years[0],
+      );
+      for (const country of this.data.countries.countries) {
+        const values = this.series.values[country.iso3];
+        if (!values) {
+          continue;
+        }
+
+        let yearsWithData = 0;
+        for (let index = firstIndex; index <= lastIndex; index += 1) {
+          if (Number.isFinite(values[index])) {
+            yearsWithData += 1;
+          }
+        }
+        if (yearsWithData) {
+          entries.push({ ...country, yearsWithData });
+        }
+      }
+      entries.sort((a, b) => a.name.localeCompare(b.name));
+    }
+
+    heading.textContent = validRange
+      ? `Countries with data, ${Math.ceil(yearFrom)}–${Math.floor(yearTo)} (${entries.length})`
+      : "Countries with data — choose a valid year range";
+    tbody.replaceChildren();
+    if (!entries.length) {
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+      cell.colSpan = 3;
+      cell.textContent = validRange ? "No countries have data in this range." : "No valid year range selected.";
+      row.append(cell);
+      tbody.append(row);
+      return;
+    }
+
+    for (const country of entries) {
+      const row = document.createElement("tr");
+      for (const value of [country.name, country.iso3, country.yearsWithData]) {
+        const cell = document.createElement("td");
+        cell.textContent = String(value);
+        row.append(cell);
+      }
+      tbody.append(row);
     }
   },
 };

@@ -51,7 +51,7 @@ v1 scope: **World Development Indicators (WDI) only**, but all file formats must
 1. `data/countries.json`: list of `{iso3, name, region, income}` for **real countries only**. Drop aggregates (rows with blank Region in WDICountry.csv: WLD, EUU, income groups, etc.). Keep Kosovo (`XKX`). Fixed global order; the index of a country in this list is its permanent column index.
 2. `data/catalog.json`: hierarchy-ready flat list:
    ```json
-   {"years":[1960,2024],
+   {"years":[1960,2024],"accessed":"YYYY-MM-DD",
     "indicators":[{"id":"SP.POP.TOTL","source":"WDI","topic":"Health: Population",
       "name":"Population, total","unit":"count","type":"count",
       "definition":"...","citation":"...","idx":0,
@@ -104,8 +104,8 @@ The registry creates the shell for each panel: a header bar with the title and a
 **Panels in v1:**
 
 1. **Treemap** (`treemap.js`): `d3.treemap` over source → topic → indicator, leaf size = `nCountries` (or a constant 1; make it a single config line). Fill color = `type` (categorical scale, with a small legend). Tiles that fail the availability rule (section 6) are drawn gray with reduced opacity, but remain hoverable and clickable. A compact hover/focus tooltip supplies indicator, type, coverage, and topic path without crowding the tiles; the hovered tile and its topic/subtopic path are outlined. The selected tile gets an outline; clicking a topic may zoom into it as a later enhancement.
-2. **Map** (`map.js`): choropleth from `world.geojson`, Equal Earth projection (`d3.geoEqualEarth`), sequential color scale (use a log or quantile scale when the data is skewed), distinct "no data" fill, and a legend. Shows `selectedYear` (default: latest year with data inside the rules' time range). Countries outside the rules' country subset are drawn dimmed. Hover on a country shows name + value in a small readout in the panel header.
-3. **Summary / metadata** (`summary.js`): name, ID, topic, unit, type, definition, citation, coverage stats (countries with data, first/last year), and min/median/max for the displayed year. Shows the *focus* series.
+2. **Map** (`map.js`): choropleth from `world.geojson`, Equal Earth projection (`d3.geoEqualEarth`), sequential color scale (use a log or quantile scale when the data is skewed), distinct "no data" fill, and a legend. Shows `selectedYear` (default: latest year with data inside the rules' time range). Automatically fit the map to a selected geographic region; keep the world view for other country groups. Countries outside the rules' country subset are drawn dimmed. Hover on a country shows name + value in a small readout in the panel header.
+3. **Summary / metadata** (`summary.js`): name, ID, topic, unit, type, definition, citation and access date, source download link, coverage stats (countries with data, first/last year). Shows the *focus* series and includes a collapsible country table for the selected year range.
 4. **Chart** (`chart.js`): line chart of the focus series. v1: show the global distribution over time (median line with 25–75% band) or, if the user hovers a country on the map, that country's line. Keep the data model "list of lines" so multiple lines drop in later.
 5. **Availability controls** (integrated into `treemap.js`): inputs for year range, country subset (named groups, regions, income levels, or all), and minimum coverage %. They write into `state.rules`; defaults mean "no restriction", so nothing is grayed out until the user sets a rule.
 6. **Details tabs** (`detail-tabs.js`): present the map, summary, and chart one at a time in a shared pane. The views continue to render from the central store.

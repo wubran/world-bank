@@ -6,7 +6,7 @@ The workspace uses two main panes: a Series picker (treemap) with availability c
 
 Non-obvious sections and controls include concise, keyboard-focusable help tooltips.
 
-Selecting or hovering an indicator loads its series lazily. The map uses an Equal Earth projection and a year slider; the summary includes coverage and per-year distribution statistics; the chart shows the cross-country median and interquartile band, or the hovered map country's series.
+Selecting or hovering an indicator loads its series lazily. The map uses an Equal Earth projection and a year slider, and zooms to a selected geographic region; the summary includes coverage, the source access date and download link, and an expandable country list for the selected year range; the chart shows the cross-country median and interquartile band, or the hovered map country's series.
 
 ## Explore the data
 

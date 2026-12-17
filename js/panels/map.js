@@ -64,6 +64,13 @@ export default {
     this.container = container;
     this.store = store;
     this.data = data;
+    this.regionSubsets = [...new Set(
+      data.countries.countries.map((country) => country.region).filter(Boolean),
+    )].map((region) => new Set(
+      data.countries.countries
+        .filter((country) => country.region === region)
+        .map((country) => country.iso3),
+    ));
     this.canvas = container.querySelector(".map-canvas");
     this.yearInput = container.querySelector('input[type="range"]');
     this.yearOutput = container.querySelector("output");
@@ -235,9 +242,19 @@ export default {
     const countrySubset = state.rules.countrySubset
       ? new Set(state.rules.countrySubset)
       : null;
+    const selectedRegion = countrySubset && this.regionSubsets.find((region) =>
+      region.size === countrySubset.size
+      && [...region].every((iso3) => countrySubset.has(iso3))
+    );
+    const regionFeatures = selectedRegion
+      ? entries.filter((entry) => selectedRegion.has(entry.iso3)).map((entry) => entry.feature)
+      : [];
+    const mapGeometry = regionFeatures.length
+      ? { type: "FeatureCollection", features: regionFeatures }
+      : this.data.geojson;
 
     const projection = d3.geoEqualEarth()
-      .fitSize([width - 12, height - 12], this.data.geojson);
+      .fitSize([width - 12, height - 12], mapGeometry);
     const path = d3.geoPath(projection);
     this.canvas.replaceChildren();
     const svg = d3.select(this.canvas).selectAll("svg")

@@ -63,7 +63,100 @@ def clean_float(value: str | None) -> float | None:
     return number if math.isfinite(number) else None
 
 
-def classify(name: str, indicator_id: str, overrides: dict) -> tuple[str, str]:
+MONEY_PATTERN = re.compile(
+    r"(?:\b(?:current|constant(?:\s+\d{4})?)\s+"
+    r"(?:us\$|us dollars?|usd|lcu|international\s*\$|ppp\s*\$)|"
+    r"\b(?:us\$|us dollars?|usd|international\s*\$|ppp\s*\$|sdr)|"
+    r"\blcu\s+per\s+us\$|\$\s*\d+(?:\.\d+)?\s*/\s*day)",
+    re.IGNORECASE,
+)
+UNIT_PATTERN = re.compile(
+    r"%|percent|percentage|us\$|usd|\blcu\b|\$\s*(?:per|/)|"
+    r"\bper\b|/\s*(?:capita|person|people|kg|ha|hectare|cubic|\$)|"
+    r"\b(?:sq\.?\s*km|square kilometers?|hectares?|kilograms?|kg|"
+    r"metric tons?|mt co2e|years?|months?|days?|hours?|weeks?|"
+    r"kwh|mm per year|cubic meters?|people|births per woman|"
+    r"route-km|ton-km|passenger-km|teu|trend indicator values|"
+    r"number|index|ratio|score|rating|scale|gpi)\b|"
+    r"\b\d+\s*=\s*\d+|\b\d+\s*=\s*(?:low|high)|"
+    r"approx\.?\s*-?\d+(?:\.\d+)?\s+to\s+\+?-?\d",
+    re.IGNORECASE,
+)
+COUNT_PATTERN = re.compile(
+    r"\b(?:number of|by count|population|people|persons|individuals|"
+    r"households|births|deaths|cases|species|students|pupils|teachers|"
+    r"employees|employment|firms|businesses|companies|subscribers|"
+    r"subscriptions|accounts|patients|physicians|nurses|workers|personnel|"
+    r"vehicles|schools|machines|branches|borrowers|depositors|migrants|"
+    r"migration|refugees|displaced persons|asylum-seekers|applications|"
+    r"articles|departures|passengers|servers|children|labor force|"
+    r"migrant stock|infected|industrial design applications|"
+    r"patent applications|trademark applications|journal articles)\b",
+    re.IGNORECASE,
+)
+
+
+def infer_unit(name: str, indicator_type: str, source_unit: str = "") -> str:
+    if source_unit.strip():
+        if "%" in source_unit or re.search(r"\bpercent(?:age)?\b", source_unit, re.IGNORECASE):
+            return "%"
+        return source_unit.strip()
+
+    lowered = name.lower()
+    if "%" in lowered or "percent" in lowered or "percentage" in lowered:
+        return "%"
+    if re.search(r"\$\s*\d+(?:\.\d+)?\s*/\s*day", name):
+        return "$ per day"
+
+    currency = MONEY_PATTERN.search(name)
+    if currency:
+        phrase = currency.group(0).strip()
+        if re.search(r"\bper\b|/", name, re.IGNORECASE):
+            parenthetical_units = [
+                value for value in re.findall(r"\(([^()]*)\)", name)
+                if MONEY_PATTERN.search(value) and re.search(r"\bper\b|/", value, re.IGNORECASE)
+            ]
+            if parenthetical_units:
+                return parenthetical_units[-1].strip()
+            denominator = re.search(r"\bper\s+(?:capita|worker|person|employed|unit)\b", name, re.IGNORECASE)
+            if denominator:
+                return f"{phrase} {denominator.group(0)}"
+            return phrase
+        return phrase
+
+    parentheticals = re.findall(r"\(([^()]*)\)", name)
+    if indicator_type == "index" and "base year varies" in lowered:
+        return "index"
+    for candidate in reversed(parentheticals):
+        if UNIT_PATTERN.search(candidate):
+            if re.search(r"approx\.?\s*-?\d", candidate, re.IGNORECASE):
+                return re.sub(r"^approx\.?\s*", "scale ", candidate.strip(), flags=re.IGNORECASE)
+            candidate_position = name.rfind(f"({candidate})")
+            suffix = name[candidate_position + len(candidate) + 2:]
+            continuation = re.match(r"\s*(per\s+[^()]*)", suffix, re.IGNORECASE)
+            if continuation:
+                return f"{candidate.strip()} {continuation.group(1).strip()}"
+            return candidate.strip()
+
+    if "proportion" in lowered:
+        return "proportion"
+    if re.search(r"\b(?:years?|months?|days?|hours?|weeks?)\b", lowered):
+        match = re.search(r"\b(?:years?|months?|days?|hours?|weeks?)\b", name, re.IGNORECASE)
+        if match:
+            return match.group(0)
+    if indicator_type == "count":
+        return "people" if re.search(r"\b(?:population|people|persons|migrants|migration)\b", lowered) else "count"
+    if indicator_type in {"index", "rate"}:
+        return indicator_type
+    return ""
+
+
+def classify(
+    name: str,
+    indicator_id: str,
+    overrides: dict,
+    source_unit: str = "",
+) -> tuple[str, str]:
     if indicator_id in overrides:
         override = overrides[indicator_id]
         if isinstance(override, dict):
@@ -71,22 +164,47 @@ def classify(name: str, indicator_id: str, overrides: dict) -> tuple[str, str]:
         if isinstance(override, str):
             return override, ""
 
-    lowered = name.lower()
-    if "% of" in lowered or "% change" in lowered or "percent" in lowered:
-        return "percent", "%"
-    if "(current us$)" in lowered or "(constant us$)" in lowered:
-        return "currency", "US$"
-    if "per 1,000" in lowered or "per 100" in lowered or "per capita" in lowered:
-        return "rate", "rate"
-    if "index" in lowered or "ratio" in lowered or "score" in lowered:
-        return "index", "index"
-    if "(number)" in lowered or "number " in lowered or "total" in lowered:
-        return "count", "count"
-    if "population" in lowered or "people" in lowered or "birth" in lowered:
-        return "count", "people"
-    if "rate" in lowered:
-        return "rate", "rate"
-    return "other", ""
+    lowered = f"{name} {source_unit}".lower()
+    has_percent = "%" in lowered or "percent" in lowered or "percentage" in lowered
+    is_ratio = bool(re.search(r"\bratio\b", lowered))
+    has_explicit_rate = bool(re.search(r"\brate\b|\bgrowth\b", lowered))
+    per_unit = bool(
+        re.search(r"\bper\b|/\s*(?:capita|person|people|kg|ha|hectare|cubic|\$)", lowered)
+    )
+    money = bool(MONEY_PATTERN.search(lowered))
+
+    if indicator_id.startswith("IC.BRE."):
+        unit = infer_unit(name, "index", source_unit)
+        return "index", unit if unit != "index" else "score"
+    elif has_percent and is_ratio and "% of" not in lowered:
+        indicator_type = "index"
+    elif has_percent and has_explicit_rate:
+        indicator_type = "rate"
+    elif has_percent:
+        indicator_type = "percent"
+    elif "proportion" in lowered:
+        indicator_type = "percent"
+    elif re.search(
+        r"\b(?:index|score|rating|scale|gpi|deflator)\b|"
+        r"\b\d+\s*=\s*\d+|\b\d+\s*=\s*(?:low|high)|"
+        r"approx\.?\s*-?\d+(?:\.\d+)?\s+to\s+\+?-?\d",
+        lowered,
+    ):
+        indicator_type = "index"
+    elif per_unit or "density" in lowered:
+        indicator_type = "rate"
+    elif money:
+        indicator_type = "rate" if per_unit or "per capita" in lowered else "currency"
+    elif is_ratio:
+        indicator_type = "index"
+    elif re.search(r"\brate\b|\bgrowth\b", lowered):
+        indicator_type = "rate"
+    elif COUNT_PATTERN.search(lowered):
+        indicator_type = "count"
+    else:
+        indicator_type = "other"
+
+    return indicator_type, infer_unit(name, indicator_type, source_unit)
 
 
 def load_countries(wdi_zip: zipfile.ZipFile) -> list[dict]:
@@ -120,7 +238,8 @@ def load_metadata(wdi_zip: zipfile.ZipFile, overrides: dict) -> list[dict]:
                 continue
             name = (row.get("Indicator Name") or "").strip()
             topic = (row.get("Topic") or "Other").strip() or "Other"
-            indicator_type, unit = classify(name, indicator_id, overrides)
+            source_unit = (row.get("Unit of measure") or "").strip()
+            indicator_type, unit = classify(name, indicator_id, overrides, source_unit)
             indicators.append({
                 "id": indicator_id,
                 "source": "WDI",
@@ -378,10 +497,14 @@ def main() -> int:
     )
 
     type_counts: dict[str, int] = {}
+    unit_counts: dict[str, int] = {}
     other_names = []
     for indicator in indicators:
         indicator_type = indicator["type"]
         type_counts[indicator_type] = type_counts.get(indicator_type, 0) + 1
+        unit = indicator["unit"]
+        if unit:
+            unit_counts[unit] = unit_counts.get(unit, 0) + 1
         if indicator_type == "other":
             other_names.append(indicator["name"])
 
@@ -391,6 +514,9 @@ def main() -> int:
     print(f"Indicators: {len(indicators)}")
     print(f"Coverage: {len(coverage)} bytes")
     print("Types:", ", ".join(f"{key}={value}" for key, value in sorted(type_counts.items())))
+    common_units = sorted(unit_counts.items(), key=lambda item: (-item[1], item[0]))[:30]
+    print(f"Distinct unit labels: {len(unit_counts)}")
+    print("Common units:", ", ".join(f"{unit}={count}" for unit, count in common_units))
     print(f"Other indicators: {len(other_names)}")
     if other_names:
         print("Other examples:")

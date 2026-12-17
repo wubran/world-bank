@@ -3,9 +3,9 @@ import summaryPanel from "./summary.js";
 import chartPanel from "./chart.js";
 
 const views = [
-  { id: "map", title: "Map", help: "Compare the selected indicator across countries for a year.", panel: mapPanel },
+  { id: "map", title: "Map", help: "Click countries to select or deselect them; select multiple countries to compare their series in the chart.", panel: mapPanel },
   { id: "summary", title: "Summary", help: "Review indicator metadata, coverage, and summary statistics.", panel: summaryPanel },
-  { id: "chart", title: "Chart", help: "Explore how the selected indicator changes over time.", panel: chartPanel },
+  { id: "chart", title: "Chart", help: "Compare selected countries over time; optionally show the global median and 25th–75th percentile range.", panel: chartPanel },
 ];
 
 export default {

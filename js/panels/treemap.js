@@ -315,12 +315,12 @@ export default {
         return `${node.data.name}, ${path.join(", ")}, ${node.data.type}`;
       })
       .on("click", (_, node) => {
-        set({ selection: { series: [node.data.id], countries: [] } });
+        set({ selection: { series: [node.data.id] } });
       })
       .on("keydown", (event, node) => {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
-          set({ selection: { series: [node.data.id], countries: [] } });
+          set({ selection: { series: [node.data.id] } });
         }
       });
 

@@ -52,11 +52,15 @@ export default {
             <input type="range" min="1960" max="2024" value="2024" aria-label="Map year">
             <output>2024</output>
           </label>
-          <span class="map-readout" role="status">Hover over a country for its value.</span>
+          <span class="map-readout" role="status"></span>
+        </div>
+        <div class="map-selection-controls">
+          <span class="map-selection-status" role="status">Click countries to select them; select multiple to compare.</span>
+          <button class="map-clear-selection" type="button" disabled>Clear selection</button>
         </div>
       </div>
       <div class="map-legend" aria-label="Map value legend"></div>
-      <div class="map-canvas" role="img" aria-label="Map of indicator values by country">
+      <div class="map-canvas" role="group" aria-label="Interactive map. Use arrow keys to navigate countries; press Enter or Space to select or deselect.">
         <div class="empty-state"><span>Hover over or select an indicator in the treemap.</span></div>
       </div>
     `;
@@ -74,6 +78,7 @@ export default {
     this.canvas = container.querySelector(".map-canvas");
     this.yearInput = container.querySelector('input[type="range"]');
     this.yearOutput = container.querySelector("output");
+    this.clearSelectionButton = container.querySelector(".map-clear-selection");
     this.requestedId = null;
     this.requestGeneration = 0;
     this.series = null;
@@ -87,15 +92,73 @@ export default {
         },
       });
     });
+    this.clearSelectionButton.addEventListener("click", () => {
+      store.set({ selection: { countries: [] } });
+    });
 
     this.canvas.addEventListener("pointermove", (event) => {
       const countryPath = event.target.closest?.("[data-country]");
       if (!countryPath) {
+        if (store.state.hover.country) {
+          store.set({ hover: { country: null } });
+        }
         return;
       }
       const iso3 = countryPath.getAttribute("data-country");
       if (iso3 && store.state.hover.country !== iso3) {
         store.set({ hover: { country: iso3 } });
+      }
+    });
+    this.canvas.addEventListener("pointerleave", () => {
+      if (store.state.hover.country) {
+        store.set({ hover: { country: null } });
+      }
+    });
+    this.canvas.addEventListener("click", (event) => {
+      const countryPath = event.target.closest?.("[data-country]");
+      const iso3 = countryPath?.getAttribute("data-country");
+      if (iso3) {
+        countryPath.focus();
+        this.toggleCountry(iso3);
+      }
+    });
+    this.canvas.addEventListener("keydown", (event) => {
+      const countryPath = event.target.closest?.("[data-country]");
+      if (!countryPath) {
+        return;
+      }
+      const iso3 = countryPath.getAttribute("data-country");
+      if ((event.key === "Enter" || event.key === " ") && iso3) {
+        event.preventDefault();
+        this.toggleCountry(iso3);
+        return;
+      }
+      const direction = {
+        ArrowRight: 1,
+        ArrowDown: 1,
+        ArrowLeft: -1,
+        ArrowUp: -1,
+      }[event.key];
+      if (direction) {
+        event.preventDefault();
+        const countries = [...this.canvas.querySelectorAll(".map-country")];
+        const currentIndex = countries.indexOf(countryPath);
+        const nextIndex = (currentIndex + direction + countries.length) % countries.length;
+        countryPath.setAttribute("tabindex", "-1");
+        countries[nextIndex].setAttribute("tabindex", "0");
+        countries[nextIndex].focus();
+      }
+    });
+    this.canvas.addEventListener("focusin", (event) => {
+      const countryPath = event.target.closest?.("[data-country]");
+      const iso3 = countryPath?.getAttribute("data-country");
+      if (iso3 && store.state.hover.country !== iso3) {
+        store.set({ hover: { country: iso3 } });
+      }
+    });
+    this.canvas.addEventListener("focusout", (event) => {
+      if (!this.canvas.contains(event.relatedTarget) && store.state.hover.country) {
+        store.set({ hover: { country: null } });
       }
     });
     this.resizeObserver = new ResizeObserver(() => {
@@ -109,6 +172,11 @@ export default {
     if (!this.container) {
       return;
     }
+    const selectedCountries = state.selection.countries;
+    this.clearSelectionButton.disabled = selectedCountries.length === 0;
+    this.container.querySelector(".map-selection-status").textContent = selectedCountries.length
+      ? `${selectedCountries.length} ${selectedCountries.length === 1 ? "country" : "countries"} selected. Click a country to toggle it.`
+      : "Click countries to select them; select multiple to compare.";
     const focusId = state.hover.series || state.selection.series[0] || null;
 
     if (!focusId) {
@@ -117,7 +185,7 @@ export default {
       this.series = null;
       this.drawnKey = "";
       this.container.querySelector(".map-series-name").textContent = "No indicator selected";
-      this.container.querySelector(".map-readout").textContent = "Hover over a country for its value.";
+      this.container.querySelector(".map-readout").textContent = "";
       this.yearInput.disabled = true;
       this.container.querySelector(".map-legend").replaceChildren();
       this.canvas.innerHTML =
@@ -163,7 +231,7 @@ export default {
       this.yearInput.max = String(this.series.years[1]);
       this.yearInput.disabled = true;
       this.yearOutput.value = "—";
-      this.container.querySelector(".map-readout").textContent = "Choose a valid year range.";
+      this.container.querySelector(".map-readout").textContent = "";
       this.container.querySelector(".map-legend").replaceChildren();
       this.renderLegend(null, []);
       this.canvas.innerHTML = '<div class="empty-state"><span>Choose a valid year range to display the map.</span></div>';
@@ -177,6 +245,13 @@ export default {
     }
     this.draw(this.store.state);
     this.updateReadout(this.store.state);
+  },
+  toggleCountry(iso3) {
+    const selected = this.store.state.selection.countries;
+    const countries = selected.includes(iso3)
+      ? selected.filter((code) => code !== iso3)
+      : [...selected, iso3];
+    this.store.set({ selection: { countries } });
   },
   updateYear(state, focusId) {
     const yearFrom = Math.max(this.series.years[0], Number(state.rules.yearFrom));
@@ -222,7 +297,12 @@ export default {
       return;
     }
     const year = Number(state.ui.selectedYear);
-    const key = `${this.requestedId}|${year}|${width}|${height}|${state.rules.countrySubset?.join(",") || "*"}`;
+    const selectedCountries = [...state.selection.countries].sort();
+    const activeCountryPath = this.canvas.contains(document.activeElement)
+      ? document.activeElement.closest?.("[data-country]")
+      : null;
+    const focusedCountry = activeCountryPath?.getAttribute("data-country") || null;
+    const key = `${this.requestedId}|${year}|${width}|${height}|${state.rules.countrySubset?.join(",") || "*"}|${selectedCountries.join(",")}`;
     if (key === this.drawnKey) {
       return;
     }
@@ -261,7 +341,8 @@ export default {
       .data([null])
       .join("svg")
       .attr("viewBox", `0 0 ${width} ${height}`)
-      .attr("role", "presentation");
+      .attr("role", "group")
+      .attr("aria-label", `Countries for ${this.requestedId}, ${year}`);
     svg.selectAll("*").remove();
 
     svg.append("g")
@@ -270,6 +351,17 @@ export default {
       .join("path")
       .attr("class", "map-country")
       .attr("data-country", (entry) => entry.iso3)
+      .classed("is-selected", (entry) => selectedCountries.includes(entry.iso3))
+      .attr("role", "button")
+      .attr("aria-pressed", (entry) => selectedCountries.includes(entry.iso3))
+      .attr("aria-label", (entry) => {
+        const value = isNumber(entry.value) ? formatValue.format(entry.value) : "No data";
+        const selected = selectedCountries.includes(entry.iso3) ? "Selected." : "Not selected.";
+        return `${entry.name}: ${value} in ${year}. ${selected} Press Enter or Space to toggle selection.`;
+      })
+      .attr("tabindex", (entry, index) =>
+        entry.iso3 === focusedCountry || (!focusedCountry && index === 0) ? "0" : "-1"
+      )
       .attr("d", (entry) => path(entry.feature))
       .attr("fill", (entry) => isNumber(entry.value) && color ? color(entry.value) : NO_DATA)
       .attr("opacity", (entry) => countrySubset && !countrySubset.has(entry.iso3) ? 0.2 : 1)
@@ -279,8 +371,17 @@ export default {
         return `${entry.name}: ${value} (${year})`;
       });
 
+    svg.selectAll(".map-country.is-selected").raise();
+    if (focusedCountry) {
+      [...this.canvas.querySelectorAll(".map-country")]
+        .find((countryPath) => countryPath.getAttribute("data-country") === focusedCountry)
+        ?.focus();
+    }
     this.renderLegend(color, values);
-    this.canvas.setAttribute("aria-label", `Map of ${this.requestedId} in ${year}`);
+    this.canvas.setAttribute(
+      "aria-label",
+      `Map of ${this.requestedId} in ${year}. Click countries to select or deselect them.`,
+    );
   },
   renderLegend(color, values) {
     const legend = this.container.querySelector(".map-legend");
@@ -311,12 +412,22 @@ export default {
     noDataLabel.textContent = "No data";
     noData.append(noDataSwatch, noDataLabel);
     legend.append(noData);
+    if (this.store.state.selection.countries.length) {
+      const selected = document.createElement("span");
+      selected.className = "map-legend-item";
+      const selectedSwatch = document.createElement("i");
+      selectedSwatch.className = "map-selection-swatch";
+      const selectedLabel = document.createElement("span");
+      selectedLabel.textContent = "Selected";
+      selected.append(selectedSwatch, selectedLabel);
+      legend.append(selected);
+    }
   },
   updateReadout(state) {
     const readout = this.container.querySelector(".map-readout");
     const iso3 = state.hover.country;
     if (!iso3) {
-      readout.textContent = "Hover over a country for its value.";
+      readout.textContent = "";
       return;
     }
     const country = this.data.countries.countries.find((item) => item.iso3 === iso3);

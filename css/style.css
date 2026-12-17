@@ -518,6 +518,28 @@ textarea {
   min-width: 0;
 }
 
+.map-selection-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.map-selection-status {
+  min-width: 0;
+  text-align: left;
+}
+
+.map-clear-selection {
+  flex: 0 0 auto;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.8rem;
+}
+
 .map-year-control {
   display: flex;
   align-items: center;
@@ -604,12 +626,38 @@ textarea {
 .map-country {
   stroke: #ffffff;
   stroke-width: 0.55px;
+  cursor: pointer;
   vector-effect: non-scaling-stroke;
 }
 
 .map-country:hover {
-  stroke: #111827;
+  stroke: #172b4d;
   stroke-width: 1.5px;
+}
+
+.map-country.is-selected {
+  stroke: #d97706;
+  stroke-width: 2px;
+}
+
+.map-country.is-selected:hover {
+  stroke: #b45309;
+  stroke-width: 2.4px;
+}
+
+.map-country:focus {
+  outline: none;
+}
+
+.map-country:focus-visible {
+  stroke: #d97706;
+  stroke-width: 2px;
+}
+
+.map-selection-swatch {
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid #d97706;
 }
 
 .summary-content {
@@ -702,15 +750,45 @@ textarea {
 .chart-legend {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 0.75rem;
+  max-height: 3.5rem;
+  max-width: 65%;
+  overflow-y: auto;
   color: var(--muted);
   font-size: 0.8rem;
+}
+
+.chart-toolbar {
+  flex-wrap: wrap;
+}
+
+.chart-distribution-toggle {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chart-distribution-toggle[hidden] {
+  display: none;
+}
+
+.chart-distribution-toggle input {
+  margin: 0;
+  accent-color: #1769aa;
 }
 
 .chart-legend-item {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
+  white-space: nowrap;
 }
 
 .chart-key-line {
@@ -730,6 +808,12 @@ textarea {
   font-size: 0.75rem;
 }
 
+.chart-axis-label {
+  fill: var(--muted);
+  font: inherit;
+  font-size: 0.75rem;
+}
+
 .chart-axis path,
 .chart-axis line {
   stroke: #8c959f;
@@ -742,6 +826,10 @@ textarea {
 .chart-area {
   fill: #9ecae1;
   opacity: 0.6;
+}
+
+.has-country-comparison .chart-area {
+  opacity: 0.24;
 }
 
 .chart-line {

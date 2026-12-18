@@ -1,0 +1,10 @@
+# Downloaded source archive used only to rebuild the generated data.
+_WDI_CSV.zip
+
+# Local Python and editor files.
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.DS_Store
+Thumbs.db
